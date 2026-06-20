@@ -1,0 +1,29 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Helper function: Check if user is logged in
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Helper function: Check if user is admin (reading from Firestore)
+    // Note: Storage rules checking Firestore requires custom query permissions or simply checking auth tokens
+    function isAdmin() {
+      return isAuthenticated() && 
+        firestore.exists(/databases/(default)/documents/users/$(request.auth.uid)) &&
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Product Images
+    match /products/{allPaths=**} {
+      allow read: if true; // anyone can view product images
+      allow write: if isAuthenticated(); // or isAdmin() - adjust based on needs
+    }
+
+    // User Uploads (e.g. profile pictures)
+    match /users/{userId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && request.auth.uid == userId;
+    }
+  }
+}
